@@ -1,0 +1,50 @@
+name: Verify image inputs
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate typed image inputs and local references
+        run: |
+          python3 - <<'PYTHON'
+          import pathlib
+          import tomllib
+
+          specifications = [pathlib.Path("image.toml"), *sorted(pathlib.Path("vmm-images").glob("*/image.toml"))]
+          for spec in specifications:
+              data = tomllib.loads(spec.read_text())
+              assert data["schema_version"] == 1, spec
+              assert data["image"]["name"] and data["image"]["version"], spec
+              assert data["profile"]["name"], spec
+              context = spec.parent.resolve()
+              for provision in data.get("provision", []):
+                  for key in ("content_file", "script"):
+                      if key not in provision:
+                          continue
+                      relative = pathlib.PurePosixPath(provision[key])
+                      assert not relative.is_absolute() and ".." not in relative.parts, (spec, key)
+                      source = context.joinpath(*relative.parts)
+                      assert not source.is_symlink() and source.is_file(), (spec, key)
+                      assert source.resolve().is_relative_to(context), (spec, key)
+          print(f"Validated {len(specifications)} image specifications without building images")
+          PYTHON
+      - name: Verify locked AI presets and installer syntax
+        run: node --test test/ai-image-presets.test.mjs
