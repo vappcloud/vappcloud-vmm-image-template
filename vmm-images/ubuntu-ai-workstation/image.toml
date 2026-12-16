@@ -1,0 +1,56 @@
+schema_version = 1
+
+[image]
+name = "ubuntu-ai-workstation"
+version = "1.0.0"
+
+[profile]
+name = "ubuntu-vapp-desktop"
+
+[[provision]]
+type = "apt"
+update = true
+no_recommends = true
+install = ["ca-certificates", "curl", "xz-utils", "git"]
+
+[[provision]]
+type = "file"
+path = "/opt/vapp/ai-tools/package.json"
+content_file = "package.json"
+mode = "0644"
+
+[[provision]]
+type = "file"
+path = "/opt/vapp/ai-tools/package-lock.json"
+content_file = "package-lock.json"
+mode = "0644"
+
+[[provision]]
+type = "shell"
+script = "scripts/install-ai-agents.sh"
+
+[[provision]]
+type = "file"
+path = "/etc/vapp/ai-workstation-mcp.env"
+content_file = "assets/ai-workstation-mcp.env"
+mode = "0644"
+
+[[provision]]
+type = "file"
+path = "/usr/local/bin/ai-workstation-mcp-setup"
+content_file = "scripts/ai-workstation-mcp-setup.sh"
+mode = "0755"
+
+[[provision]]
+type = "file"
+path = "/etc/systemd/system/ai-workstation-mcp-setup.service"
+content_file = "assets/ai-workstation-mcp-setup.service"
+mode = "0644"
+
+[[provision]]
+type = "systemd-enable"
+service = "ai-workstation-mcp-setup.service"
+
+[[provision]]
+type = "shell"
+script = "scripts/check-mcp-setup.sh"
