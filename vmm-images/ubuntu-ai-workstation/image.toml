@@ -31,26 +31,30 @@ script = "scripts/install-ai-agents.sh"
 
 [[provision]]
 type = "file"
-path = "/etc/vapp/ai-workstation-mcp.env"
-content_file = "assets/ai-workstation-mcp.env"
+path = "/opt/vapp/ai-marketplace/.agents/plugins/marketplace.json"
+content_file = "assets/ai-marketplace.json"
 mode = "0644"
 
 [[provision]]
+type = "shell"
+script = "scripts/install-ai-toolkit.sh"
+
+[[provision]]
 type = "file"
-path = "/usr/local/bin/ai-workstation-mcp-setup"
-content_file = "scripts/ai-workstation-mcp-setup.sh"
+path = "/usr/local/bin/ai-toolkit-refresh"
+content_file = "scripts/ai-toolkit-refresh.sh"
 mode = "0755"
 
 [[provision]]
 type = "file"
-path = "/etc/systemd/system/ai-workstation-mcp-setup.service"
-content_file = "assets/ai-workstation-mcp-setup.service"
+path = "/etc/systemd/system/ai-toolkit-refresh.service"
+content_file = "assets/ai-toolkit-refresh.service"
 mode = "0644"
 
 [[provision]]
 type = "systemd-enable"
-service = "ai-workstation-mcp-setup.service"
+service = "ai-toolkit-refresh.service"
 
 [[provision]]
 type = "shell"
-script = "scripts/check-mcp-setup.sh"
+script = "scripts/check-ai-toolkit.sh"

@@ -43,10 +43,10 @@ fetch() {
   # Only this service writes the copy, so a lock file is left from a VM that stopped too early.
   find "$copy/.git" -type f -name '*.lock' -exec rm -f {} +
   last_try=$(($(date +%s) + fetch_seconds - 5))
-  until GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 \
-    -C "$copy" fetch --quiet --depth 1 origin master </dev/null; do
+  until reason=$(GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 \
+    -C "$copy" fetch --quiet --depth 1 origin master </dev/null 2>&1); do
     if [ "$(date +%s)" -gt "$last_try" ]; then
-      say "GitHub is not reachable, keeping the copy"
+      say "GitHub is not reachable, keeping the copy ($(printf '%s\n' "$reason" | head -n 1))"
       return 1
     fi
     sleep 5

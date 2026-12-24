@@ -47,4 +47,4 @@ jobs:
           print(f"Validated {len(specifications)} image specifications without building images")
           PYTHON
       - name: Verify locked AI presets and installer syntax
-        run: node --test test/ai-image-presets.test.mjs
+        run: node --test test/*.test.mjs

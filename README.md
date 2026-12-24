@@ -78,30 +78,43 @@ and the installer are identical files. Build it like the live presets, with
 **Allow shell provisioners** enabled. It is not meant for a default VMM OS
 switch; use a live preset for that.
 
-The image also registers the vApp MCP server for Claude Code and Codex:
+The image also holds the vApp MCP server and the vApp skills for Claude Code and
+Codex. Both come from the public
+[`ai-agent-toolkit`](https://github.com/vappcloud/ai-agent-toolkit):
 
-- `/etc/vapp/ai-workstation-mcp.env` holds the one MCP address. This preset
-  ships the staging address; change that file in your own copy of the context
-  for another environment.
-- `ai-workstation-mcp-setup.service` runs once per VMM as the interactive
-  `vapp-admin` user. It adds a server named `vapp` to that user's Claude Code and
-  Codex settings. It needs no network and stores no sign-in and no token.
-- The build runs the same setup against a throwaway HOME and fails when the
-  pinned tool versions do not accept it. Nothing of that HOME stays in the image.
+- `/opt/vapp/ai-marketplace/ai-agent-toolkit` is a git copy of that repository. The
+  build takes one fixed commit (`scripts/install-ai-toolkit.sh`).
+- `ai-toolkit-refresh.service` runs at each VM start as the interactive `vapp-admin`
+  user. The first start installs the plugin `ai-agent-toolkit@vappcloud` in both
+  agents from the copy and needs no network. Every start then moves the copy to the
+  newest `master` and updates the two plugins. Without GitHub the copy stays as it is.
+  The desktop does not wait for this service.
+- A plugin that you disabled or removed stays so. Edits in the copy are replaced.
+- The build runs the same service against a throwaway HOME and fails when the pinned
+  tool versions do not accept the plugin. No sign-in and no token is stored.
+
+Everything on `master` of the toolkit runs in these VMs. Keep that branch protected.
+
+Refresh by hand and read the log:
+
+```sh
+sudo systemctl restart ai-toolkit-refresh
+journalctl -u ai-toolkit-refresh
+```
 
 Sign in after boot, inside the tool: in Claude Code type `/mcp` and choose
-`vapp`; for Codex run `codex mcp login vapp --scopes openid,profile,email,vapp:read`.
+`vappcloud-api`; for Codex run
+`codex mcp login vappcloud-api --scopes openid,profile,email,vapp:read`.
 Authorized users of one VMM share its guest login, and therefore this sign-in.
 No browser is included; install one in the VMM when a sign-in needs it.
 
-The setup does its work once. Remove the server in a tool and it stays removed.
-To run the setup again, delete `~/.local/state/ai-workstation/mcp-setup.done`
-and restart the VMM.
+A home folder from an older image may still have a server named `vapp`. Remove it with
+`claude mcp remove --scope user vapp` and `codex mcp remove vapp`.
 
 Validate the presets without installing dependencies:
 
 ```sh
-node --test test/ai-image-presets.test.mjs
+node --test test/*.test.mjs
 ```
 
 The CLI packages retain their respective vendor licenses. This repository

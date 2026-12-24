@@ -99,7 +99,8 @@ test('refresh: the first start installs from the copy, without a network', t => 
   assert.deepEqual(run.calls, firstStart(box));
   assert.ok(existsSync(box.marker('claude')));
   assert.ok(existsSync(box.marker('codex')));
-  assert.equal(run.stderr.split('\n').filter(line => line.includes('keeping the copy')).length, 1, run.stderr);
+  // One line in the log, with the reason.
+  assert.match(run.stderr, /^ai-toolkit-refresh: GitHub is not reachable, keeping the copy \(fatal: [^\n]+\)\n$/);
 });
 
 test('refresh: a later start takes the newest version for both agents', t => {
