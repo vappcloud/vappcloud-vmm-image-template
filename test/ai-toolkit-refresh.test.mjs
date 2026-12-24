@@ -62,10 +62,15 @@ printf '%s\\n' "codex $*" >> "$CALLS"
     marker: agent => join(home, '.local', 'state', 'ai-toolkit', `${agent}.installed`),
     offline: () => renameSync(remote, `${remote}.gone`),
     head: () => git(copy, 'rev-parse', 'HEAD'),
+    /** Records each use of git, which a person's account must not need. */
+    watchGit: () => {
+      writeFileSync(join(bin, 'git'), `#!/bin/sh\nprintf '%s\\n' "git $*" >> "$CALLS"\nexit 1\n`);
+      chmodSync(join(bin, 'git'), 0o755);
+    },
     /** Runs the service once and returns its result plus only the calls of this run. */
-    start: (extra = {}) => {
+    start: (extra = {}, args = []) => {
       rmSync(log, { force: true });
-      const result = spawnSync('/bin/sh', [script], {
+      const result = spawnSync('/bin/sh', [script, ...args], {
         encoding: 'utf8',
         timeout: 60_000,
         env: {
@@ -194,6 +199,43 @@ test('refresh: 0 seconds means no fetch', t => {
   assert.equal(run.status, 0, run.stderr);
   assert.equal(box.head(), before);
   assert.deepEqual(run.calls, firstStart(box));
+});
+
+// Another account of a shared VM: the copy belongs to vapp-admin, and only its service moves it.
+test('refresh: --from-copy installs both plugins for a new home', t => {
+  const box = machine(t);
+  const run = box.start({}, ['--from-copy']);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.calls, firstStart(box));
+  assert.ok(existsSync(box.marker('claude')));
+  assert.ok(existsSync(box.marker('codex')));
+});
+
+test('refresh: --from-copy updates the plugins and never uses git', t => {
+  const box = machine(t);
+  assert.equal(box.start({}, ['--from-copy']).status, 0);
+  const before = box.head();
+  box.publish('second');
+  box.watchGit();
+  const run = box.start({}, ['--from-copy']);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.calls, update);
+  assert.equal(readFileSync(join(box.copy, '.git', 'refs', 'heads', 'master'), 'utf8').trim(), before);
+});
+
+test('refresh: --from-copy leaves a plugin alone that the person removed', t => {
+  const box = machine(t);
+  assert.equal(box.start({}, ['--from-copy']).status, 0);
+  const run = box.start({ CODEX_LIST: JSON.stringify({ installed: [] }), FAIL_UPDATE: 'claude' }, ['--from-copy']);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.calls, update.slice(0, 2));
+});
+
+test('refresh: an unknown option does nothing', t => {
+  const box = machine(t);
+  const run = box.start({}, ['--from-cpoy']);
+  assert.equal(run.status, 2);
+  assert.deepEqual(run.calls, []);
 });
 
 test('refresh service: runs as the interactive user and never holds back the desktop', () => {

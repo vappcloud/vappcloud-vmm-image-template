@@ -4,6 +4,9 @@
 # 1. First start: install the plugin for Claude Code and Codex from the copy. No network needed.
 # 2. Every start: move the copy to the newest master, then update the two installed plugins.
 # Without GitHub the copy stays as it is. A plugin that the person disabled or removed stays so.
+#
+# With --from-copy it only installs and updates the two plugins and leaves the copy alone: for the
+# other accounts of a shared VM, which can read the copy but not change it. No network needed.
 set -eu
 LC_ALL=C
 export LC_ALL
@@ -14,10 +17,23 @@ copy=$market/ai-agent-toolkit
 plugin=ai-agent-toolkit@vappcloud
 state=$HOME/.local/state/ai-toolkit
 failed=0
+fresh=
 
 say() { echo "ai-toolkit-refresh: $*" >&2; }
 have() { command -v "$1" >/dev/null 2>&1; }
 installed() { [ -e "$state/$1.installed" ]; }
+# Installed before this run, or the copy moved after the install.
+outdated() { have "$1" && installed "$1" && case $fresh in *" $1 "*) return 1 ;; esac; }
+
+# plugins: 1 = update them now, 0 = only after the copy moved.
+case ${1:-} in
+  '') plugins=0 ;;
+  --from-copy) plugins=1 ;;
+  *)
+    say "unknown option"
+    exit 2
+    ;;
+esac
 
 if [ ! -d "$copy/.git" ]; then
   say "there is no copy in $copy"
@@ -32,6 +48,7 @@ install() {
   if "$1" plugin "$3" "$plugin" </dev/null >/dev/null; then
     mkdir -p "$state"
     : > "$state/$1.installed"
+    fresh="$fresh $1 "
   else
     say "$1 did not accept the plugin, the next start tries again"
     failed=1
@@ -68,13 +85,18 @@ codex_enabled() {
 install claude "$copy" install
 install codex "$market" add
 
-if fetch; then
+if [ "$plugins" = 0 ] && fetch; then
   say "the copy is at $(git -C "$copy" rev-parse HEAD)"
-  if have claude && installed claude; then
+  fresh=
+  plugins=1
+fi
+
+if [ "$plugins" = 1 ]; then
+  if outdated claude; then
     claude plugin marketplace update vappcloud </dev/null >/dev/null || say "Claude Code kept its old catalog"
     claude plugin update "$plugin" </dev/null >/dev/null || say "Claude Code did not update the plugin"
   fi
-  if have codex && installed codex; then
+  if outdated codex; then
     if codex_enabled; then
       codex plugin add "$plugin" </dev/null >/dev/null || say "Codex did not update the plugin"
     else
