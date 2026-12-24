@@ -6,7 +6,7 @@ set -eu
 umask 022
 export PATH=/usr/local/bin:/usr/bin:/bin
 TOOLKIT_URL=https://github.com/vappcloud/ai-agent-toolkit.git
-TOOLKIT_COMMIT=8ec061e68c4674e48f1813f6e7c1cb53882c9c65
+TOOLKIT_COMMIT=d7224bd8c52175c74aba43f90893c355ebfa2cd3
 copy=/opt/vapp/ai-marketplace/ai-agent-toolkit
 test -s /opt/vapp/ai-marketplace/.agents/plugins/marketplace.json
 git init --quiet --initial-branch=master "$copy"
