@@ -1,0 +1,15 @@
+[Unit]
+Description=Update the vApp MCP and skills for Claude Code and Codex
+Documentation=https://github.com/vappcloud/ai-agent-toolkit
+# The interactive user's HOME is final only after the data mount.
+After=vapp-mount-data.service vapp-first-boot.service
+
+[Service]
+# Not "oneshot", and no wait for the network: the desktop must not wait for GitHub.
+Type=exec
+User=vapp-admin
+ExecStart=/usr/local/bin/ai-toolkit-refresh
+RuntimeMaxSec=300
+
+[Install]
+WantedBy=multi-user.target
